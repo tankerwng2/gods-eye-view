@@ -46,6 +46,7 @@ function harness({
   reply = '已关闭东京塔的航班图层',
   speechBytes = new Uint8Array([1, 2, 3]),
   onSpeech,
+  retryAnswer,
 } = {}) {
   const calls = { status: 0, transcribe: [], speech: [], chat: [], played: [] };
   FakeSocket.open.length = 0;
@@ -53,6 +54,7 @@ function harness({
   const session = createLocalSession({
     emit: (event) => calls.events?.push(event),
     runAction: async () => ({ ok: true }),
+    ...(retryAnswer ? { retryAnswer } : {}),
     fetchImpl: async (url, options = {}) => {
       const path = String(url).split('?')[0];
       if (path === LOCAL_VOICE_ROUTES.status) {
@@ -254,6 +256,40 @@ test('both error shapes the model can send reach the page with their reason', as
     flat.calls.events.filter((e) => e.type === 'state').at(-1).detail,
     /model is not loaded/,
   );
+});
+
+test('a live answer refused because the model was still talking asks once more', async () => {
+  const h = harness({
+    status: { configured: true, duplex: { ready: true, model: 'Omni' } },
+    retryAnswer: (run) => run(),
+  });
+  await h.session.start({});
+  await settle();
+  const socket = FakeSocket.open[0];
+  for (let i = 0; i < 40; i++) h.mic.onFrame(loud(128));
+  for (let i = 0; i < 200; i++) h.mic.onFrame(quiet(128));
+  await settle();
+  const asked = () =>
+    socket.sent.filter((message) => message.type === 'response.create').length;
+  assert.equal(asked(), 1, 'the closed turn asks for an answer');
+  // The endpoint is still finishing the previous answer and refuses this one.
+  socket.receive({
+    type: 'error',
+    error: { message: 'a response is already in progress' },
+  });
+  await settle();
+  assert.equal(asked(), 2, 'the answer is asked for a second time');
+  assert.ok(
+    !h.calls.events.some((event) => event.state === 'error'),
+    'one refusal is not the user\u2019s news',
+  );
+  // A second refusal is: the page hears why the talk went quiet.
+  socket.receive({
+    type: 'error',
+    error: { message: 'a response is already in progress' },
+  });
+  await settle();
+  assert.ok(h.calls.events.some((event) => event.state === 'error'));
 });
 
 test('stopping releases the microphone and the socket', async () => {

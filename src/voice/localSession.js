@@ -33,7 +33,7 @@ const SAMPLES_PER_MS = DOWN_SAMPLE / 1000;
  * single open socket and can be interrupted mid-sentence.
  */
 export function createLocalSession({
-  emit = () => {},
+  emit = () => { },
   runAction,
   routes = LOCAL_VOICE_ROUTES,
   fetchImpl = (...args) => fetch(...args),
@@ -43,6 +43,9 @@ export function createLocalSession({
   createChat = createTextChat,
   sampleRate = DOWN_SAMPLE,
   detector = createTurnDetector,
+  // A live answer refused because the previous one was still finishing is
+  // retried on this scheduler; oMLX needs the gap to close the old response.
+  retryAnswer = (run) => setTimeout(run, 400),
   signal,
   ...chatOptions
 } = {}) {
@@ -58,6 +61,8 @@ export function createLocalSession({
   let speaking = null;
   let replyItemId = null;
   let playedMs = 0;
+  let answerPending = false;
+  let answerRetried = false;
 
   const send = (message) => {
     if (socket?.readyState === 1) socket.send(JSON.stringify(message));
@@ -167,6 +172,8 @@ export function createLocalSession({
   }
 
   function interrupt() {
+    answerPending = false;
+    answerRetried = false;
     speaking?.stop?.();
     speaking = null;
     send({ type: 'response.cancel' });
@@ -194,6 +201,8 @@ export function createLocalSession({
       if (event.type !== 'speech_stopped') continue;
       // Half-duplex ends a turn here; a live talk tells the model to answer.
       if (mode === 'live') {
+        answerPending = true;
+        answerRetried = false;
         send({ type: 'input_audio_buffer.commit' });
         send({ type: 'response.create' });
       } else if (recording) void transcribeTurn();
@@ -237,6 +246,8 @@ export function createLocalSession({
         playedMs = 0;
       }
       if (message.type === 'response.audio.delta' && message.delta) {
+        answerPending = false;
+        answerRetried = false;
         const pcm = fromBase64(message.delta);
         playedMs += pcm.length / SAMPLES_PER_MS;
         speaking = track(playAudio(pcm));
@@ -257,6 +268,21 @@ export function createLocalSession({
         // The local endpoint answers with either shape, and only one carries the reason.
         const detail =
           message.error?.message || message.detail || 'the local model refused';
+        // Interrupting a reply that was still finishing lands the new ask on a
+        // busy endpoint: ask once more instead of going silent on the user.
+        if (
+          answerPending &&
+          !answerRetried &&
+          /already in progress/i.test(detail)
+        ) {
+          answerRetried = true;
+          retryAnswer(() => {
+            if (active && mode === 'live' && answerPending)
+              send({ type: 'response.create' });
+          });
+          return;
+        }
+        answerPending = false;
         emit({ type: 'state', state: 'error', detail });
       }
     };
