@@ -17,7 +17,7 @@ export const DOWN_SAMPLE = 24000;
  * Measured on 12-17 from two real recordings (144 and 200 frames of 20 ms):
  * silence floor down to -51 dB, speech median -32/-31 dB, peaks -15/-19 dB.
  */
-export const VAD = Object.freeze({
+const VAD = Object.freeze({
   startDb: -38, // between the measured floor (≤ -45 dB) and speech median (-32 dB)
   stopDb: -42, // 4 dB below the start gate so a breath is not an end of turn
   holdMs: 700, // longest pause between words measured was ~400 ms; double it
@@ -26,7 +26,7 @@ export const VAD = Object.freeze({
 });
 
 /** Loudness of one frame in dBFS; digital silence reports -120 rather than -Infinity. */
-export function frameDb(i16) {
+function frameDb(i16) {
   if (!i16.length) return -120;
   let acc = 0;
   for (const sample of i16) acc += sample * sample;

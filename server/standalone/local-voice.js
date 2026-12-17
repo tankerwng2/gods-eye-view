@@ -304,4 +304,4 @@ function localVoicePlugin({
   return plugin;
 }
 
-export { localVoicePlugin, LOCAL_VOICE_ROUTES, readConfig };
+export { localVoicePlugin, LOCAL_VOICE_ROUTES };
