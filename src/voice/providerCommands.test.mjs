@@ -22,7 +22,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 // A real control whose listeners, removals and provider focus are counted.
 // Removal is counted but keeps the control, so an interaction after teardown
 // still reaches any listener the binder failed to release.
-function countedControl(options, onRemove = () => {}) {
+function countedControl(options, onRemove = () => { }) {
   const ui = createTestVoiceUi(options);
   const counts = new Map();
   const on = ui.on;
@@ -69,9 +69,9 @@ for (const custom of [false, true]) {
             this.pushToTalkMode = pushToTalk;
             onSessionEvent({ type: 'state', state: 'listening' });
           },
-          stop() {},
-          syncCostUi() {},
-          bindPushToTalkShortcut() {},
+          stop() { },
+          syncCostUi() { },
+          bindPushToTalkShortcut() { },
           sendTextCommand: (text) => `default:${text}`,
         };
       },
@@ -85,7 +85,7 @@ for (const custom of [false, true]) {
           start() {
             emit({ type: 'state', state: 'listening' });
           },
-          stop() {},
+          stop() { },
           sendText: (text) => `custom:${text}`,
           sendMapEvent: () => true,
         };
@@ -120,7 +120,7 @@ function compositionFixture(
     savedProvider = null,
     storageDenied = false,
     gateStarts = () => false,
-    onSessionEvent = () => {},
+    onSessionEvent = () => { },
   } = {},
 ) {
   const original = new Map(
@@ -146,10 +146,10 @@ function compositionFixture(
     getElementById: (id) =>
       id === 'gev-voice-provider'
         ? {
-            focus() {
-              views.at(-1).focusCount++;
-            },
-          }
+          focus() {
+            views.at(-1).focusCount++;
+          },
+        }
         : null,
   };
   t.after(async () => {
@@ -171,12 +171,12 @@ function compositionFixture(
   Object.assign(canvas, { clientWidth: 800, clientHeight: 600 });
   const position = { x: 6379137, y: 0, z: 0 };
   const viewer = bindFakeCesiumCamera({
-    clock: { onTick: { addEventListener: () => () => {} } },
+    clock: { onTick: { addEventListener: () => () => { } } },
     camera: {
       positionWC: position,
       positionCartographic: { height: state.height },
-      moveEnd: { addEventListener() {} },
-      cancelFlight() {},
+      moveEnd: { addEventListener() { } },
+      cancelFlight() { },
       // Looking straight down at the surface along -x.
       directionWC: { x: -1, y: 0, z: 0 },
       upWC: { x: 0, y: 0, z: 1 },
@@ -432,6 +432,16 @@ test('provider preference uses only the supplied host capability list', () => {
     readVoiceProvider(stored('gemini'), ['openai', 'gemini']),
     'gemini',
   );
+  // A standalone host offers the machine's own model; nobody who never chose
+  // should have to pick it first (asked 12-17).
+  assert.equal(
+    readVoiceProvider(stored(null), ['local', 'openai', 'gemini']),
+    'local',
+  );
+  assert.equal(
+    readVoiceProvider(stored('gemini'), ['local', 'openai', 'gemini']),
+    'gemini',
+  );
   assert.equal(
     readVoiceProvider(
       {
@@ -513,7 +523,7 @@ test('invalid or empty host support fails before mounting a control', () => {
     bind() {
       mounts++;
     },
-    factories: { openai() {} },
+    factories: { openai() { } },
   };
   assert.throws(
     () =>
@@ -713,7 +723,7 @@ for (const emitsIdle of [false, true]) {
     if (emitsIdle) {
       const instance = f.instances[0];
       const originalStop = instance.adapter.stop;
-      instance.adapter.stop = function (settings = {}) {
+      instance.adapter.stop = function(settings = {}) {
         originalStop.call(this, settings);
         if (!settings.preserveStatus && !settings.removeUi)
           instance.hooks.emit({ type: 'state', state: 'idle' });

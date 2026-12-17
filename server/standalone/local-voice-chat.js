@@ -8,6 +8,18 @@ import { resolveOverpassUpstreams } from '../providers/overpass/constants.js';
 const object = (value) =>
   value && typeof value === 'object' && !Array.isArray(value);
 
+/**
+ * The shared instruction sheet is English, and a model on this machine follows
+ * it literally: measured 12-17 it asked to fly to "Tokyo Narita Airport" for a
+ * Chinese sentence, then spent all eight tool rounds one call at a time and
+ * never answered. These two lines travel with the local request only, so the
+ * cloud prompts stay upstream's.
+ */
+const LOCAL_DISCIPLINE =
+  "Say your reply in the language of the user's last message; it is read aloud. " +
+  'Finish as soon as the request is answered: ask for every tool you still need in one round, never call a tool whose result is already in this conversation, and when the results already say enough, answer in words instead of calling again. ' +
+  'Never change the map style or layers the user did not ask about; a machine on this desk answers in a few calls, not twenty.';
+
 /** The page sends messages and nothing else; a local server gets no extras. */
 function validMessages(messages) {
   if (!Array.isArray(messages) || !messages.length || messages.length > 96)
@@ -64,7 +76,7 @@ function createLocalChatHandler({
           messages: [
             {
               role: 'system',
-              content: textInstructions(annotationGuidance, { overpass }),
+              content: `${textInstructions(annotationGuidance, { overpass })}\n${LOCAL_DISCIPLINE}`,
             },
             ...input.messages,
           ],

@@ -319,6 +319,14 @@ test('typed words reach the local model with the map commands offered', async ()
   // The talk model answers typed turns too unless another is named.
   assert.equal(seen.body.model, 'Omni-test');
   assert.match(JSON.stringify(seen.body.messages.at(-1)), /东京塔几点关门/);
+  // A model on the machine follows the English sheet literally: measured 12-17
+  // it answered a Chinese turn in English and spent every tool round without
+  // ever finishing, so the local turn carries discipline the cloud turns lack.
+  const system = seen.body.messages[0];
+  assert.equal(system.role, 'system');
+  assert.match(system.content, /language of the user's last message/);
+  assert.match(system.content, /never call a tool whose result is already/);
+  assert.match(system.content, /did not ask about/);
   assert.ok(
     seen.body.tools.length > 0,
     'the map commands must travel with the turn',

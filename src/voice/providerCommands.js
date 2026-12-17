@@ -10,11 +10,13 @@ export function readVoiceProvider(storage, supported = ['openai', 'gemini']) {
   } catch {
     /* Storage is optional. */
   }
+  // A standalone build offers a model on this machine; a visitor who has never
+  // chosen should speak to that one rather than pick a cloud provider first
+  // (asked 12-17). Once they choose, the saved answer wins.
   return supported.includes(saved)
     ? saved
-    : supported.includes('openai')
-      ? 'openai'
-      : supported[0];
+    : supported.find((name) => name === 'local' || name === 'openai') ||
+    supported[0];
 }
 
 /** Keep one public controller identity while replacing each provider's lifetime. */
