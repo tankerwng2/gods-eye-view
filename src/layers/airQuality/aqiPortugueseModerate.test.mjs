@@ -22,7 +22,7 @@ function harness(answers, definitions) {
   const viewer = { canvas: { clientWidth: 800, clientHeight: 600 } };
   bindFakeDraw(viewer, {
     camera: {
-      on: () => () => {},
+      on: () => () => { },
       viewRectangle: () => ({ west: 10, south: -40, east: 35, north: -20 }),
     },
     query: {
@@ -41,7 +41,7 @@ function harness(answers, definitions) {
         return mode === 'aqi' ? onAqiPeriods(a ?? []) : (a ?? []);
       },
     },
-    overlayHost: { setEntries() {}, setVisible() {}, clearSource() {} },
+    overlayHost: { setEntries() { }, setVisible() { }, clearSource() { } },
   });
   layer.init(viewer);
   layer.enable();
@@ -82,6 +82,29 @@ test('Portuguese moderate quality', async () => {
       .sublists.find((g) => g.id === 'pollutants')
       .tiles.find((x) => x.id === 'PM2.5');
     assert.equal(tile.note, 'Moderada');
+  } finally {
+    setLocale('en');
+  }
+});
+
+// The panel's breakdown bar words its parts itself, so a band carries the
+// source string beside its worded label: one wording, no missing-key log.
+test('Portuguese bands carry the source string for the bar', async () => {
+  const layer = harness({ national: [reading('national', 'PM2.5', 20)] }, [
+    def('national'),
+  ]);
+  await layer.update();
+  await flush();
+  setLocale('pt');
+  try {
+    const summary = layer.getContextSummary({
+      population: layer.getContextPopulation(),
+    });
+    const band = summary.bands.find((b) => b.count > 0);
+    assert.ok(band, '有一档就有计数');
+    assert.equal(band.label, 'Moderada');
+    assert.equal(band.key, 'Moderate');
+    assert.equal(band.context, 'US AQI category');
   } finally {
     setLocale('en');
   }

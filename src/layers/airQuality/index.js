@@ -3456,6 +3456,11 @@ export function createAirQualityLayer({
             band.label,
             view === 'aqi' ? 'US AQI category' : 'EEA hourly quality',
           ),
+          // The panel's breakdown bar words its parts itself, so a label
+          // worded here gets worded twice (the second lookup misses). `key`
+          // and `context` carry the source string for that one wording.
+          key: band.label,
+          context: view === 'aqi' ? 'US AQI category' : 'EEA hourly quality',
           color: band.color,
           count: counts.get(band.label) ?? 0,
         })),

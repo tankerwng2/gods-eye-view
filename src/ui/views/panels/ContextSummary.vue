@@ -24,7 +24,8 @@ const bar = computed(() => {
   const total = bands.reduce((sum, band) => sum + band.count, 0);
   if (!total) return null;
   return bands.map((band, index) => ({
-    label: band.label,
+    label: band.key || band.label,
+    context: band.context || undefined,
     count: band.count,
     share: band.count / total,
     tone: index,

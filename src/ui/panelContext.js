@@ -766,6 +766,9 @@ const layerSummary = (summary) => ({
   headline: text(summary.headline),
   bands: (summary.bands || []).map((band) => ({
     label: text(band.label),
+    // Kept so the bar words the band once instead of re-wording `label`.
+    key: text(band.key),
+    context: text(band.context),
     count: finite(band.count),
   })),
   note: text(summary.note),
