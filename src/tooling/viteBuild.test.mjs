@@ -82,7 +82,7 @@ test('explicit build inputs preserve browser-only defines, plugin order and loop
   });
   assert.equal(
     createBrowserViteConfig({ photonUrl: '' }).define[
-      'import.meta.env.PHOTON_URL'
+    'import.meta.env.PHOTON_URL'
     ],
     'null',
     'an empty PHOTON_URL reaches the browser only as the disabled sentinel',
@@ -95,14 +95,14 @@ test('explicit build inputs preserve browser-only defines, plugin order and loop
   );
   assert.equal(
     createBrowserViteConfig({ photonUrl: 'http://localhost:2322/api/' }).define[
-      'import.meta.env.PHOTON_URL'
+    'import.meta.env.PHOTON_URL'
     ],
     'null',
     'plain http would be blocked by connect-src, so it is refused here',
   );
   assert.equal(
     createBrowserViteConfig({ mapillaryToken: 'MLY|1|abc' }).define[
-      'import.meta.env.MAPILLARY_CLIENT_TOKEN'
+    'import.meta.env.MAPILLARY_CLIENT_TOKEN'
     ],
     '"MLY|1|abc"',
   );
@@ -155,7 +155,7 @@ test('build helper does not discover environment values or construct local provi
 test('root config keeps the standalone provider order', () => {
   const config = standaloneConfig({ mode: 'test' }, { nominatimStorageDir });
   const standaloneProviders = config.plugins
-    .slice(5, -8)
+    .slice(5, -9)
     .map((plugin) => plugin.name);
   assert.equal(
     standaloneProviders.filter((name) => name === 'gemini-live-proxy').length,
@@ -171,9 +171,11 @@ test('root config keeps the standalone provider order', () => {
       .localProviderPlugins({ nominatimStorageDir })
       .map((plugin) => plugin.name),
   );
-  assert.equal(config.plugins.at(-9).name, 'gev-key-setup');
+  assert.equal(config.plugins.at(-10).name, 'gev-key-setup');
   // Token fallback follows real providers and local MCP before the API 404.
-  assert.equal(config.plugins.at(-8).name, 'local-mcp');
+  assert.equal(config.plugins.at(-9).name, 'local-mcp');
+  // .json imports must be served as JSON modules before the token fallback answers.
+  assert.equal(config.plugins.at(-8).name, 'json-catalog-modules');
   assert.equal(config.plugins.at(-7).name, 'google-token-unavailable');
   // Dev-only, under its own path.
   assert.equal(config.plugins.at(-6).name, 'conformance-references');
@@ -191,7 +193,7 @@ test('standalone config passes a validated Photon setting into the browser defin
   try {
     assert.equal(
       standaloneConfig({ mode: 'test' }, { nominatimStorageDir }).define[
-        'import.meta.env.PHOTON_URL'
+      'import.meta.env.PHOTON_URL'
       ],
       '"https://photon.example.test/api/"',
     );
@@ -248,7 +250,7 @@ test('only embed-mode documents may be framed, and only by the allowed ancestors
     };
   };
   const embedded = response();
-  middleware({ url: '/?embed=1' }, embedded, () => {});
+  middleware({ url: '/?embed=1' }, embedded, () => { });
   // The server's protections, written later at send time.
   embedded.setHeader('X-Frame-Options', 'DENY');
   embedded.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
@@ -262,28 +264,28 @@ test('only embed-mode documents may be framed, and only by the allowed ancestors
     middlewares: { use: (handler) => (open = handler) },
   });
   const anywhere = response();
-  open({ url: '/?embed=1' }, anywhere, () => {});
+  open({ url: '/?embed=1' }, anywhere, () => { });
   anywhere.setHeader('X-Frame-Options', 'DENY');
   anywhere.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
   assert.deepEqual(Object.fromEntries(anywhere.headers), {});
   // A full policy keeps its other directives; only the framing rule changes.
   const full = "default-src 'self'; script-src 'self'; frame-ancestors 'none'";
   const embeddedFull = response();
-  middleware({ url: '/?embed=1' }, embeddedFull, () => {});
+  middleware({ url: '/?embed=1' }, embeddedFull, () => { });
   embeddedFull.setHeader('Content-Security-Policy', full);
   assert.equal(
     embeddedFull.headers.get('content-security-policy'),
     "default-src 'self'; script-src 'self'; frame-ancestors https://a.example",
   );
   const anywhereFull = response();
-  open({ url: '/?embed=1' }, anywhereFull, () => {});
+  open({ url: '/?embed=1' }, anywhereFull, () => { });
   anywhereFull.setHeader('Content-Security-Policy', full);
   assert.equal(
     anywhereFull.headers.get('content-security-policy'),
     "default-src 'self'; script-src 'self'",
   );
   const normal = response();
-  middleware({ url: '/' }, normal, () => {});
+  middleware({ url: '/' }, normal, () => { });
   normal.setHeader('X-Frame-Options', 'DENY');
   normal.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
   assert.deepEqual(Object.fromEntries(normal.headers), {
