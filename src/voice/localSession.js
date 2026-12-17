@@ -129,6 +129,9 @@ export function createLocalSession({
     if (
       event?.type === 'transcript' &&
       event.role === 'assistant' &&
+      // Only the closing round is the answer; earlier ones carry the same
+      // opening sentence again, and reading both says it twice.
+      !event.interim &&
       mode === 'half'
     )
       void speak(event.text);

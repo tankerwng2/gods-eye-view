@@ -86,7 +86,7 @@ test('the status route names the models and says whether a live talk is possible
     };
   };
   const h = await listen(localVoicePlugin, {
-    environment: configured,
+    environment: { ...configured, GEV_LOCAL_DUPLEX_TALK: '1' },
     fetchImpl,
   });
   const body = await (
@@ -170,6 +170,58 @@ test('the upstream refusing dictation reaches the page as its own reason', async
   await h.close();
 });
 
+// The talk model samples its own pace: the same sentence measured 3.9 s once
+// and 7.0 s (with a spoken "hmm" in front) the next, which sounds like another
+// person. The route pins a low temperature so one voice stays one voice.
+test('speech asks for a steady delivery and takes the override', async () => {
+  const seen = [];
+  const fetchImpl = async (url, options) => {
+    seen.push(JSON.parse(options.body));
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => 'audio/wav' },
+      arrayBuffer: async () => new Uint8Array([1]).buffer,
+    };
+  };
+  for (const [environment, wanted] of [
+    [configured, 0],
+    [{ ...configured, GEV_LOCAL_TTS_TEMPERATURE: '0.7' }, 0.7],
+  ]) {
+    const h = await listen(localVoicePlugin, { environment, fetchImpl });
+    await post(
+      h.port,
+      LOCAL_VOICE_ROUTES.speech,
+      JSON.stringify({ text: '你好' }),
+      { 'content-type': 'application/json' },
+    );
+    assert.equal(seen.at(-1).voice, 'serena');
+    assert.equal(seen.at(-1).temperature, wanted);
+    await h.close();
+  }
+  assert.equal(seen.length, 2);
+});
+
+// A loaded 21 GB model used to flip the answer into that model's own voice
+// mid-conversation; a resident model is not the person asking for it.
+test('a loaded talk model stays off until live talk is asked for', async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ models: [{ id: 'Omni-test', loaded: true }] }),
+  });
+  const h = await listen(localVoicePlugin, {
+    environment: configured,
+    fetchImpl,
+  });
+  const body = await (
+    await fetch(`http://127.0.0.1:${h.port}${LOCAL_VOICE_ROUTES.status}`)
+  ).json();
+  assert.equal(body.duplex.ready, false);
+  assert.match(body.duplex.reason, /GEV_LOCAL_DUPLEX_TALK/);
+  await h.close();
+});
+
 test('speech returns the spoken audio bytes with their type', async () => {
   let seen = null;
   const fetchImpl = async (url, options) => {
@@ -201,6 +253,7 @@ test('speech returns the spoken audio bytes with their type', async () => {
     model: 'Qwen3-TTS-test',
     input: '你好',
     voice: 'serena',
+    temperature: 0,
   });
   await h.close();
 });

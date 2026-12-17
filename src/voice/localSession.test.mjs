@@ -44,6 +44,7 @@ function harness({
   status = { configured: true, voice: 'serena', duplex: { ready: false } },
   transcription = { text: '把东京塔的航班都关掉' },
   reply = '已关闭东京塔的航班图层',
+  replies,
   speechBytes = new Uint8Array([1, 2, 3]),
   onSpeech,
   retryAnswer,
@@ -85,13 +86,16 @@ function harness({
         calls.chat.push(JSON.parse(options.body));
         // The chat loop streams the reply off `response.body`, so this route
         // answers with a real Response rather than a hand-rolled shape.
-        return new Response(
-          JSON.stringify({
+        const next = replies?.length
+          ? replies.shift()
+          : {
             content: { role: 'assistant', content: reply },
             finishReason: 'stop',
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
+          };
+        return new Response(JSON.stringify(next), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
       }
       throw Error(`unexpected route ${path}`);
     },
@@ -171,6 +175,48 @@ test('a spoken turn is sent at the rate dictation wants and comes back as words'
       ['assistant', '已关闭东京塔的航班图层'],
     ],
   );
+});
+
+// A round that asks for a tool may also talk; its text is the opening of the
+// answer, not an answer of its own.
+const toolRound = (text) => ({
+  content: {
+    role: 'assistant',
+    content: text,
+    tool_calls: [
+      { id: 'c-0', type: 'function', function: { name: 'fly_to', arguments: '{}' } },
+    ],
+  },
+});
+
+test('a turn that talks while it works still says the answer once', async () => {
+  const closing = '我先把地图挪过去。\n\n东京没有地震警报';
+  const h = harness({
+    replies: [
+      toolRound('我先把地图挪过去。'),
+      { content: { role: 'assistant', content: '东京没有地震警报' }, finishReason: 'stop' },
+    ],
+  });
+  await h.session.start({});
+  await settle();
+  for (let index = 0; index < 5; index++) h.mic.onFrame(loud(960));
+  for (let index = 0; index < 20; index++) h.mic.onFrame(quiet(960));
+  await settle();
+
+  assert.equal(h.calls.chat.length, 2);
+  // The caption keeps both rounds; the voice gets one, at the end.
+  const spoken = h.calls.events.filter(
+    (event) => event.type === 'transcript' && event.role === 'assistant',
+  );
+  assert.deepEqual(
+    spoken.map((event) => [event.interim, event.text]),
+    [
+      [true, '我先把地图挪过去。'],
+      [false, closing],
+    ],
+  );
+  assert.equal(h.calls.speech.length, 1);
+  assert.equal(h.calls.speech[0].text, closing);
 });
 
 test('a live talk opens the socket without the key and never asks for turn detection', async () => {

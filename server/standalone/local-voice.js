@@ -38,16 +38,27 @@ function readConfig(environment) {
       environment.GEV_LOCAL_TTS_MODEL || 'Qwen3-TTS-12Hz-0.6B-Base-bf16',
     ).trim(),
     voice: String(environment.GEV_LOCAL_TTS_VOICE || 'serena').trim(),
+    // The talker samples its own pacing: measured 12-17 the same sentence came
+    // out at 3.9 s, 4.9 s and 7.0 s, once with a spoken "hmm" in front, which
+    // sounds like a different person. At zero it is byte-identical every call,
+    // so the steady reading is the default and a warmer one is opt-in.
+    ttsTemperature: Number.isFinite(Number(environment.GEV_LOCAL_TTS_TEMPERATURE))
+      ? Math.max(0, Number(environment.GEV_LOCAL_TTS_TEMPERATURE))
+      : 0,
+    // Live talk answers in the talk model's own voice, and that set has no
+    // `serena`. Answering in a different person because 21 GB stayed resident
+    // is worse than no interruption, so live talk takes an explicit yes.
+    duplexTalk: String(environment.GEV_LOCAL_DUPLEX_TALK || '').trim() === '1',
     realtimeModel: String(
       environment.GEV_LOCAL_REALTIME_MODEL ||
-        'Qwen3-Omni-30B-A3B-Instruct-4bit',
+      'Qwen3-Omni-30B-A3B-Instruct-4bit',
     ).trim(),
     // Words and the spoken answer run on the talk model unless another is named.
     chatModel:
       String(environment.GEV_LOCAL_CHAT_MODEL || '').trim() ||
       String(
         environment.GEV_LOCAL_REALTIME_MODEL ||
-          'Qwen3-Omni-30B-A3B-Instruct-4bit',
+        'Qwen3-Omni-30B-A3B-Instruct-4bit',
       ).trim(),
   };
 }
@@ -117,11 +128,16 @@ function localVoicePlugin({
       const value = {
         ...fallback,
         duplex: live
-          ? { ready: true, model: config.realtimeModel, reason: '' }
-          : {
+          ? config.duplexTalk
+            ? { ready: true, model: config.realtimeModel, reason: '' }
+            : {
               ...fallback.duplex,
-              reason: `${config.realtimeModel} is not loaded yet`,
-            },
+              reason: `${config.realtimeModel} is loaded; set GEV_LOCAL_DUPLEX_TALK=1 to answer in its own voice`,
+            }
+          : {
+            ...fallback.duplex,
+            reason: `${config.realtimeModel} is not loaded yet`,
+          },
       };
       statusCache = { at: now(), value };
       return value;
@@ -205,6 +221,7 @@ function localVoicePlugin({
           model: config.ttsModel,
           input,
           voice: config.voice,
+          temperature: config.ttsTemperature,
         }),
       });
       if (!response.ok) {

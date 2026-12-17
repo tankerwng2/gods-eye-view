@@ -178,17 +178,17 @@ export function createTextChat({
         // Every kept call stays paired with a result.
         const closing = openRound
           ? protocol.results(
-              openRound.calls.map(
-                (call, index) =>
-                  openRound.pairs[index] ?? {
-                    call,
-                    result:
-                      index === openRound.pairs.length
-                        ? STOPPED_RUNNING
-                        : NOT_RUN,
-                  },
-              ),
-            )
+            openRound.calls.map(
+              (call, index) =>
+                openRound.pairs[index] ?? {
+                  call,
+                  result:
+                    index === openRound.pairs.length
+                      ? STOPPED_RUNNING
+                      : NOT_RUN,
+                },
+            ),
+          )
           : [];
         history = [
           ...past,
@@ -236,13 +236,13 @@ export function createTextChat({
         );
         void acquisition.then(
           (response) => {
-            if (!current()) void response.body?.cancel().catch(() => {});
+            if (!current()) void response.body?.cancel().catch(() => { });
           },
-          () => {},
+          () => { },
         );
         const response = await waitForSignal(acquisition, owner.signal);
         if (!current()) {
-          void response.body?.cancel().catch(() => {});
+          void response.body?.cancel().catch(() => { });
           return;
         }
         let data;
@@ -274,11 +274,14 @@ export function createTextChat({
         contents.push(content);
         answer += textPart ? (answer ? '\n\n' : '') + textPart : '';
         if (textPart)
+          // A round that still asks for tools is not the answer: `answer` grows,
+          // so a listener that reads every emit would say the first part twice.
           emit({
             type: 'transcript',
             role: 'assistant',
             text: answer,
             final: true,
+            interim: calls.length > 0,
             responseId: id,
           });
         if (!current()) return;
@@ -356,7 +359,7 @@ export function createTextChat({
                   textChat: true,
                 }),
               );
-              void execution.catch(() => {});
+              void execution.catch(() => { });
               result = await waitForSignal(execution, owner.signal);
               if (!current()) return;
               if (result?.ok && result.radioPlaybackRequested) {
@@ -431,34 +434,34 @@ export function createTextChat({
       fail(
         error?.code === 'API_KEY_MISSING'
           ? t('Needs {envVars} — add it in Provider Settings', {
-              envVars: protocol.keyEnv,
-            })
+            envVars: protocol.keyEnv,
+          })
           : error?.code === 'CODEX_OAUTH_REQUIRED'
             ? t(
-                'Typed chat is unavailable while GEV_PREFER_CODEX_OAUTH requires ChatGPT OAuth.',
-              )
+              'Typed chat is unavailable while GEV_PREFER_CODEX_OAUTH requires ChatGPT OAuth.',
+            )
             : error?.code === 'API_KEY_REJECTED'
               ? t(
-                  'The provider rejected the API key. Check it in Provider Settings.',
-                )
+                'The provider rejected the API key. Check it in Provider Settings.',
+              )
               : error?.code === 'ACCESS_DENIED'
                 ? t(
-                    "The provider refused access for this key. Check the key's project, region or permissions.",
-                  )
+                  "The provider refused access for this key. Check the key's project, region or permissions.",
+                )
                 : error?.code === 'QUOTA_EXCEEDED'
                   ? t(
-                      'The provider account is out of credit. Check its billing, or choose another AI Provider in Settings.',
-                    )
+                    'The provider account is out of credit. Check its billing, or choose another AI Provider in Settings.',
+                  )
                   : error?.status === 429 &&
-                      error.code &&
-                      error.code !== 'RATE_LIMITED' &&
-                      error.reason
+                    error.code &&
+                    error.code !== 'RATE_LIMITED' &&
+                    error.reason
                     ? // A refusal the chat server names itself, in its own words.
-                      error.reason
+                    error.reason
                     : error?.code === 'RATE_LIMITED' || error?.status === 429
                       ? t('Too many chat requests. Try again in {seconds} s.', {
-                          seconds: Math.min(error.retryAfter || 60, 3600),
-                        })
+                        seconds: Math.min(error.retryAfter || 60, 3600),
+                      })
                       : error?.status === 504 || owner.signal.aborted
                         ? t('Connection timed out. Try again.')
                         : error?.incomplete
@@ -466,11 +469,11 @@ export function createTextChat({
                           : error?.tooManySteps
                             ? applied
                               ? t(
-                                  'That request needed too many steps. Changes already made to the map stay in place.',
-                                )
+                                'That request needed too many steps. Changes already made to the map stay in place.',
+                              )
                               : t(
-                                  'That request needed too many steps. Try a simpler request.',
-                                )
+                                'That request needed too many steps. Try a simpler request.',
+                              )
                             : t('Could not connect. Try again.'),
       );
     } finally {

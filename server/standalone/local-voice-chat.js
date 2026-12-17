@@ -12,13 +12,15 @@ const object = (value) =>
  * The shared instruction sheet is English, and a model on this machine follows
  * it literally: measured 12-17 it asked to fly to "Tokyo Narita Airport" for a
  * Chinese sentence, then spent all eight tool rounds one call at a time and
- * never answered. These two lines travel with the local request only, so the
- * cloud prompts stay upstream's.
+ * never answered. It also restated the sentence it had already said while
+ * waiting for a tool result, and every sentence here is read aloud. These lines
+ * travel with the local request only, so the cloud prompts stay upstream's.
  */
 const LOCAL_DISCIPLINE =
   "Say your reply in the language of the user's last message; it is read aloud. " +
   'Finish as soon as the request is answered: ask for every tool you still need in one round, never call a tool whose result is already in this conversation, and when the results already say enough, answer in words instead of calling again. ' +
-  'Never change the map style or layers the user did not ask about; a machine on this desk answers in a few calls, not twenty.';
+  'Never change the map style or layers the user did not ask about; a machine on this desk answers in a few calls, not twenty. ' +
+  'Never repeat what you already said earlier in this turn: say a thing once, then add only what is new.';
 
 /** The page sends messages and nothing else; a local server gets no extras. */
 function validMessages(messages) {
