@@ -155,7 +155,7 @@ test('build helper does not discover environment values or construct local provi
 test('root config keeps the standalone provider order', () => {
   const config = standaloneConfig({ mode: 'test' }, { nominatimStorageDir });
   const standaloneProviders = config.plugins
-    .slice(5, -9)
+    .slice(5, -10)
     .map((plugin) => plugin.name);
   assert.equal(
     standaloneProviders.filter((name) => name === 'gemini-live-proxy').length,
@@ -171,14 +171,16 @@ test('root config keeps the standalone provider order', () => {
       .localProviderPlugins({ nominatimStorageDir })
       .map((plugin) => plugin.name),
   );
-  assert.equal(config.plugins.at(-10).name, 'gev-key-setup');
+  assert.equal(config.plugins.at(-11).name, 'gev-key-setup');
   // Token fallback follows real providers and local MCP before the API 404.
-  assert.equal(config.plugins.at(-9).name, 'local-mcp');
+  assert.equal(config.plugins.at(-10).name, 'local-mcp');
   // .json imports must be served as JSON modules before the token fallback answers.
-  assert.equal(config.plugins.at(-8).name, 'json-catalog-modules');
-  assert.equal(config.plugins.at(-7).name, 'google-token-unavailable');
+  assert.equal(config.plugins.at(-9).name, 'json-catalog-modules');
+  assert.equal(config.plugins.at(-8).name, 'google-token-unavailable');
   // Dev-only, under its own path.
-  assert.equal(config.plugins.at(-6).name, 'conformance-references');
+  assert.equal(config.plugins.at(-7).name, 'conformance-references');
+  // The local model's own routes answer last, so the API 404 cannot swallow them.
+  assert.equal(config.plugins.at(-6).name, 'local-voice');
   assert.equal(config.plugins.at(-5).name, 'api-not-found');
   // Config-only, so it sits after the provider slice rather than in it.
   assert.equal(config.plugins.at(-4).name, 'gev-unwatched-runtime-dirs');

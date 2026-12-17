@@ -19,7 +19,8 @@ export function createStandaloneTools(options) {
     workflowCatalog: loadWorkflowCatalog,
     ...options,
     voice: {
-      supportedProviders: ['openai', 'gemini'],
+      // A machine with its own model needs no key, so it is the default here.
+      supportedProviders: ['local', 'openai', 'gemini'],
       panel: true,
       toolCatalog: loadToolCatalog,
       ...options?.voice,

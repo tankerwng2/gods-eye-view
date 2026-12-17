@@ -115,6 +115,14 @@ export const textProtocols = {
   },
 };
 
+// The machine's own model answers in OpenAI's wire format. Neither address nor
+// key lives here: the server's local route holds both, and the voice session
+// passes that route as its endpoint.
+textProtocols.local = {
+  ...textProtocols.openai,
+  endpoint: '/api/local-voice/chat',
+  keyEnv: 'GEV_LOCAL_VOICE_URL',
+};
 export const emptyTextUsage = () => ({
   requests: 0,
   reportedRequests: 0,
